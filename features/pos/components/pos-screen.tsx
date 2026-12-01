@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sheet";
 import { createOrder } from "@/features/orders/actions";
 import { PaymentDialog } from "@/features/orders/components/payment-dialog";
-import type { PaymentInput } from "@/features/orders/schemas";
+import type { CreateOrderInput, PaymentInput } from "@/features/orders/schemas";
 import { useInvalidateOrders } from "@/features/orders/use-order-mutations";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { type ApiError, unwrap } from "@/lib/api/client";
@@ -48,22 +48,15 @@ export function PosScreen({ orgId }: { orgId: string }) {
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
 
   const place = useMutation({
-    mutationFn: async (payment: PaymentInput | undefined) =>
-      unwrap(
-        await createOrder({
-          salesChannel: cart.state.channel,
-          customerName: cart.state.customerName.trim() || "Walk-in",
-          items: cart.lines.map((l) => ({
-            productId: l.product.id,
-            quantity: l.quantity,
-          })),
-          excludedPromotionIds: cart.state.excludedPromotionIds,
-          payment,
-        }),
-      ),
+    // The order is built from the cart at click time and passed as the
+    // mutation variables: onMutate resets the cart, and TanStack Query swaps a
+    // pending mutation's options on re-render, so reading `cart` here would
+    // send an empty order.
+    mutationFn: async (input: CreateOrderInput) =>
+      unwrap(await createOrder(input)),
     // Optimistic: clear the cart and show the result from the client preview
     // right away; the server's numbers replace it when the order is saved.
-    onMutate: (payment) => {
+    onMutate: ({ payment }) => {
       const total = cart.preview?.total ?? "0.00";
       setPaying(false);
       setCartOpen(false);
@@ -94,9 +87,22 @@ export function PosScreen({ orgId }: { orgId: string }) {
     },
   });
 
+  function placeOrder(payment: PaymentInput | undefined) {
+    place.mutate({
+      salesChannel: cart.state.channel,
+      customerName: cart.state.customerName.trim() || "Walk-in",
+      items: cart.lines.map((l) => ({
+        productId: l.product.id,
+        quantity: l.quantity,
+      })),
+      excludedPromotionIds: cart.state.excludedPromotionIds,
+      payment,
+    });
+  }
+
   function onPlaceOrder() {
     if (cart.state.paid) setPaying(true);
-    else place.mutate(undefined);
+    else placeOrder(undefined);
   }
 
   const summary = (
@@ -179,7 +185,7 @@ export function PosScreen({ orgId }: { orgId: string }) {
         total={cart.preview?.total ?? "0.00"}
         promptpayId={data?.pricing.promptpayId ?? null}
         pending={place.isPending}
-        onConfirm={(payment) => place.mutate(payment)}
+        onConfirm={placeOrder}
       />
       <OrderSuccessDialog order={placed} onClose={() => setPlaced(null)} />
     </div>
