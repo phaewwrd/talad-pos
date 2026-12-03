@@ -31,9 +31,19 @@ export function OrderSuccessDialog({
   const t = useTranslations("pos");
   const locale = useLocale();
   const money = useMoney();
+  // While the order is still saving the dialog can't be dismissed, so the
+  // cashier can't start the next order until this one is confirmed (or fails,
+  // in which case the parent closes it and restores the cart).
+  const saving = order !== null && order.id === null;
   return (
-    <Dialog open={order !== null} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="rounded-3xl text-center sm:max-w-sm">
+    <Dialog
+      open={order !== null}
+      onOpenChange={(v) => !v && !saving && onClose()}
+    >
+      <DialogContent
+        className="rounded-3xl text-center sm:max-w-sm"
+        showCloseButton={!saving}
+      >
         {order && (
           <>
             <DialogHeader className="items-center">
@@ -72,8 +82,13 @@ export function OrderSuccessDialog({
               >
                 <Printer className="size-4" /> {t("printReceipt")}
               </Button>
-              <Button className="h-12 rounded-full" onClick={onClose} autoFocus>
-                {t("newOrder")}
+              <Button
+                className="h-12 rounded-full"
+                onClick={onClose}
+                disabled={saving}
+                autoFocus
+              >
+                {saving ? t("savingOrder") : t("newOrder")}
               </Button>
             </div>
           </>
