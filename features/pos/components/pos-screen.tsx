@@ -88,6 +88,9 @@ export function PosScreen({ orgId }: { orgId: string }) {
   });
 
   function placeOrder(payment: PaymentInput | undefined) {
+    // Only one order can be in flight: a second one would race the first's
+    // error handling (which restores the cart it cleared).
+    if (place.isPending) return;
     place.mutate({
       salesChannel: cart.state.channel,
       customerName: cart.state.customerName.trim() || "Walk-in",
@@ -101,6 +104,7 @@ export function PosScreen({ orgId }: { orgId: string }) {
   }
 
   function onPlaceOrder() {
+    if (place.isPending) return;
     if (cart.state.paid) setPaying(true);
     else placeOrder(undefined);
   }
